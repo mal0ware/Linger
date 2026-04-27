@@ -4,9 +4,11 @@ import { use, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ApiError,
   channelsApi,
+  exportChannel,
   getAccessToken,
   messagesApi,
   type Channel,
+  type ExportFormat,
   type Message,
 } from "@/lib/api";
 import { connectChannel } from "@/lib/ws";
@@ -26,6 +28,7 @@ function ChannelView({ channelId }: { channelId: string }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [body, setBody] = useState("");
   const [sendError, setSendError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -82,12 +85,44 @@ function ChannelView({ channelId }: { channelId: string }) {
     }
   }
 
+  async function downloadExport(format: ExportFormat) {
+    setExporting(true);
+    try {
+      const { blob, filename } = await exportChannel(channelId, format);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <>
-      <header className="border-b border-zinc-200 dark:border-zinc-800 px-4 py-3">
-        <h2 className="font-semibold">
+      <header className="border-b border-zinc-200 dark:border-zinc-800 px-4 py-3 flex items-center justify-between gap-4">
+        <h2 className="font-semibold truncate">
           # {channel ? channel.name : <span className="text-zinc-400">…</span>}
         </h2>
+        <select
+          disabled={exporting}
+          aria-label="Export channel"
+          onChange={(e) => {
+            const v = e.target.value as ExportFormat | "";
+            if (v) downloadExport(v);
+            e.target.value = "";
+          }}
+          className="text-sm rounded border border-zinc-300 dark:border-zinc-700 px-2 py-1 bg-transparent disabled:opacity-50"
+        >
+          <option value="">{exporting ? "Exporting…" : "Export…"}</option>
+          <option value="markdown">Markdown (.md)</option>
+          <option value="json">JSON (.json)</option>
+          <option value="text">Plain text (.txt)</option>
+        </select>
       </header>
 
       <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-1.5">

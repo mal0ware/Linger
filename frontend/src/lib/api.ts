@@ -148,6 +148,33 @@ export const messagesApi = {
     }),
 };
 
+export type ExportFormat = "json" | "text" | "markdown";
+
+export async function exportChannel(
+  channelId: string,
+  format: ExportFormat,
+): Promise<{ blob: Blob; filename: string }> {
+  const url = `${API_BASE}/channels/${channelId}/export?format=${format}`;
+  const buildHeaders = () => {
+    const h = new Headers();
+    if (accessToken) h.set("Authorization", `Bearer ${accessToken}`);
+    return h;
+  };
+
+  let r = await fetch(url, { headers: buildHeaders() });
+  if (r.status === 401 && (await tryRefresh())) {
+    r = await fetch(url, { headers: buildHeaders() });
+  }
+  if (!r.ok) throw new ApiError(r.status, r.statusText);
+
+  const blob = await r.blob();
+  const cd = r.headers.get("Content-Disposition") ?? "";
+  const m = cd.match(/filename="?([^";]+)"?/);
+  const ext = format === "markdown" ? "md" : format === "text" ? "txt" : "json";
+  const filename = m?.[1] ?? `channel.${ext}`;
+  return { blob, filename };
+}
+
 export async function bootstrapAuth(): Promise<User | null> {
   const refresh = getStoredRefresh();
   if (!refresh) return null;
