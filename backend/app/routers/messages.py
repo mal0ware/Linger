@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.pubsub import publish_message
 from app.db import get_db
 from app.deps import get_current_user
 from app.models.channel import Channel
@@ -34,6 +35,10 @@ async def send_message(
     db.add(message)
     await db.commit()
     await db.refresh(message)
+
+    envelope = MessageOut.model_validate(message).model_dump(mode="json")
+    await publish_message(str(channel_id), envelope)
+
     return message
 
 

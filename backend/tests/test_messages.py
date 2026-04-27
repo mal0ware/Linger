@@ -1,6 +1,10 @@
+import json
 import uuid
 
+import redis.asyncio as redis_async
 from httpx import AsyncClient
+
+from app.config import settings
 
 
 async def _register(client: AsyncClient) -> str:
@@ -166,3 +170,35 @@ async def test_list_messages_limit_bounds(client: AsyncClient) -> None:
         f"/api/v1/channels/{cid}/messages?limit=101", headers=headers
     )
     assert r_too_big.status_code == 422
+
+
+async def test_send_message_publishes_to_redis(client: AsyncClient) -> None:
+    """REST send -> Redis PUBLISH on channel:{cid}. Subscribes via raw redis client
+    in the test, sends via REST, expects to receive the envelope."""
+    token = await _register(client)
+    cid = await _channel(client, token)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    r = redis_async.from_url(settings.redis_url, decode_responses=True)
+    pubsub = r.pubsub()
+    await pubsub.subscribe(f"channel:{cid}")
+
+    # The first message back is the subscribe ack; drain it.
+    confirm = await pubsub.get_message(timeout=2.0)
+    assert confirm is not None and confirm["type"] == "subscribe"
+
+    await client.post(
+        f"/api/v1/channels/{cid}/messages",
+        json={"body": "broadcast me"},
+        headers=headers,
+    )
+
+    msg = await pubsub.get_message(ignore_subscribe_messages=True, timeout=5.0)
+    assert msg is not None, "did not receive a publish within 5s"
+    assert msg["type"] == "message"
+    payload = json.loads(msg["data"])
+    assert payload["body"] == "broadcast me"
+    assert payload["channel_id"] == cid
+
+    await pubsub.aclose()
+    await r.aclose()
