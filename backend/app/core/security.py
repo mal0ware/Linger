@@ -9,6 +9,11 @@ from app.config import settings
 
 _hasher = PasswordHasher()
 
+# Precomputed once at import time. Used by `fake_verify()` so the not-found
+# branch of /auth/login takes the same wall-clock time as the found branch,
+# preventing timing-based email enumeration.
+_DUMMY_HASH = _hasher.hash("dummy_password_for_timing_attack_resistance")
+
 
 def hash_password(plain: str) -> str:
     return _hasher.hash(plain)
@@ -19,6 +24,13 @@ def verify_password(plain: str, hashed: str) -> bool:
         return _hasher.verify(hashed, plain)
     except VerifyMismatchError:
         return False
+
+
+def fake_verify() -> None:
+    try:
+        _hasher.verify(_DUMMY_HASH, "anything")
+    except VerifyMismatchError:
+        pass
 
 
 def create_access_token(subject: str, extra_claims: dict[str, Any] | None = None) -> str:
