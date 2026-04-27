@@ -1,6 +1,6 @@
 [project]
 name = "linger-backend"
-version = "0.6.0"
+version = "0.7.0"
 description = "Linger backend — secure realtime chat"
 readme = "README.md"
 requires-python = ">=3.12"

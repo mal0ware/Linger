@@ -148,6 +148,65 @@ export const messagesApi = {
     }),
 };
 
+export interface ChatBlock {
+  id: string;
+  channel_id: string;
+  name: string;
+  start_message_id: string;
+  end_message_id: string;
+  created_by: string;
+  created_at: string;
+}
+
+export interface BlockWithMessages extends ChatBlock {
+  messages: Message[];
+}
+
+export interface ShareCreated {
+  token: string;
+  expires_at: string;
+}
+
+export const blocksApi = {
+  list: (channelId: string) =>
+    request<ChatBlock[]>(`/channels/${channelId}/blocks`),
+  create: (
+    channelId: string,
+    name: string,
+    startMessageId: string,
+    endMessageId: string,
+  ) =>
+    request<ChatBlock>(`/channels/${channelId}/blocks`, {
+      method: "POST",
+      body: JSON.stringify({
+        name,
+        start_message_id: startMessageId,
+        end_message_id: endMessageId,
+      }),
+    }),
+  get: (blockId: string) => request<BlockWithMessages>(`/blocks/${blockId}`),
+  createShare: (blockId: string, expiresInDays = 30) =>
+    request<ShareCreated>(`/blocks/${blockId}/share`, {
+      method: "POST",
+      body: JSON.stringify({ expires_in_days: expiresInDays }),
+    }),
+};
+
+export async function viewSharedBlock(token: string): Promise<BlockWithMessages> {
+  const r = await fetch(`${API_BASE}/share/${token}`);
+  if (!r.ok) {
+    let detail = r.statusText;
+    try {
+      const body = await r.json();
+      if (typeof body.detail === "string") detail = body.detail;
+    } catch {
+      /* fall through */
+    }
+    throw new ApiError(r.status, detail);
+  }
+  return (await r.json()) as BlockWithMessages;
+}
+
 export type ExportFormat = "json" | "text" | "markdown";
 
 export async function exportChannel(
