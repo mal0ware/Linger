@@ -130,4 +130,4 @@ Test coverage exists for every router: `test_auth`, `test_blocks`, `test_channel
 
 ## License
 
-TBD. Add before first public commit.
+MIT. See [`LICENSE`](LICENSE).
