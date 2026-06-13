@@ -14,7 +14,7 @@ Linger borrows the live-chat ergonomics of Discord and the data-density of a Blo
 |---------|--------------|
 | ![Linger sign-in screen](docs/screenshots/login.png) | ![Linger channel view](docs/screenshots/chat.png) |
 
-The channel view renders the demo dataset produced by [`backend/scripts/seed_demo.py`](backend/scripts/seed_demo.py): a `#market-watch` channel and a short multi-party conversation. Regenerate with [`frontend/scripts/capture_screenshots.mjs`](frontend/scripts/capture_screenshots.mjs) against a running production build.
+Both shots are captured from the running stack — the production Next.js build talking to the live FastAPI backend over real Postgres and Redis, with no request stubbing. The channel view shows the demo dataset produced by [`backend/scripts/seed_demo.py`](backend/scripts/seed_demo.py) (a `#market-watch` channel and a short multi-party conversation) plus a message posted through the UI and delivered live over the WebSocket. Regenerate end to end with [`frontend/scripts/capture_screenshots.mjs`](frontend/scripts/capture_screenshots.mjs) against a running backend + frontend.
 
 ---
 

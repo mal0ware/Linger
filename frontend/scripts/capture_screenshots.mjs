@@ -1,14 +1,26 @@
-// Capture login + chat screenshots from the running Next.js production build.
+// Capture login + chat screenshots end to end against the running stack.
 //
-// The login page renders standalone. For the chat page, the demo dataset that
-// `backend/app/seed.py` produces (the #market-watch channel and its
-// conversation) is served by intercepting the API calls — the screenshot shows
-// the real frontend component rendering the real seed data.
+// Unlike a mock-driven shot, this drives the real app: the production Next.js
+// build talking to the live FastAPI backend over real Postgres + Redis. No
+// request interception — every call hits the running backend and the seeded
+// database, and the posted message is delivered back over the live WebSocket.
 //
-// Prereqs:  a running production build  (npm run build && npx next start -p 3100)
-//           and Playwright's browser driver  (npm i -D playwright-core).
-//           Uses the system Chrome via CHROME_PATH (defaults to the standard
-//           Windows install path); set CHROME_PATH to override.
+// Flow:
+//   1. Register a throwaway account through the /register UI (exercises the
+//      live auth path), then sign out.
+//   2. Sign in the seeded demo user on /login. Capture login.png.
+//   3. Open the seeded #market-watch channel, confirm the seed conversation
+//      rendered, wait for the channel WebSocket to be open, post a new message
+//      through the composer, and confirm it appears via the live WS echo.
+//   4. Capture chat.png with the populated, freshly-posted conversation.
+//
+// Prereqs:
+//   - Stack up:  docker compose up -d  (Postgres + Redis)
+//   - Backend:   alembic upgrade head && python scripts/seed_demo.py && uvicorn app.main:app
+//   - Frontend:  npm run build && npx next start -p 3100
+//   - The backend CORS_ORIGINS must include the frontend origin used below.
+//   - Playwright's driver:  npm i -D playwright-core
+//   - System Chrome via CHROME_PATH (defaults to the standard Windows path).
 //
 // Usage:  node scripts/capture_screenshots.mjs [baseUrl] [outDir]
 //   baseUrl defaults to http://localhost:3100
@@ -20,49 +32,17 @@ import { resolve } from "node:path";
 
 const BASE = process.argv[2] ?? "http://localhost:3100";
 const OUT = resolve(process.argv[3] ?? "../docs/screenshots");
-const API = "**/api/v1";
-
 const CHROME =
   process.env.CHROME_PATH ??
   "C:/Program Files/Google/Chrome/Application/chrome.exe";
 
-// Mirrors backend/app/seed.py DEMO_USERS / DEMO_CHANNEL / DEMO_MESSAGES.
-const USERS = {
-  "demo@linger.dev": { id: "u-demo", display_name: "Demo Analyst" },
-  "mira@linger.dev": { id: "u-mira", display_name: "Mira Chen" },
-  "tomas@linger.dev": { id: "u-tomas", display_name: "Tomas Beck" },
-};
-const CHANNEL = { id: "ch-market-watch", name: "market-watch", created_by: "u-demo", created_at: "2026-06-12T13:00:00Z" };
-const CONVO = [
-  ["mira@linger.dev", "Morning. 10y yield gapped 6bp at the open — anyone have the auction recap?"],
-  ["tomas@linger.dev", "Tail was 1.2bp, bid-to-cover 2.31. Weakest since March."],
-  ["demo@linger.dev", "Dealers took 18%. That's the third soft auction in a row."],
-  ["mira@linger.dev", "Saving this range as a block for the morning note."],
-  ["tomas@linger.dev", "ES futures barely reacted. Equity desk hasn't priced it."],
-  ["demo@linger.dev", "Or they're waiting on the CPI print. Thursday 8:30."],
-  ["mira@linger.dev", "Exported yesterday's channel to markdown for the weekly recap — link is in the doc."],
-  ["tomas@linger.dev", "Once feeds land, the auction results will publish straight into this channel."],
-  ["demo@linger.dev", "That's the goal. Terminal in, chat out."],
-];
+// Mirrors backend/app/seed.py DEMO_USERS / DEMO_PASSWORD.
+const DEMO_EMAIL = "demo@linger.dev";
+const DEMO_PASSWORD = "linger-demo";
+const POSTED = `Live e2e check — posted through the running UI at ${new Date().toISOString()}`;
 
-const t0 = Date.parse("2026-06-12T13:31:00Z");
-const MESSAGES = CONVO.map(([email, body], i) => ({
-  id: `m-${i}`,
-  channel_id: CHANNEL.id,
-  author_id: USERS[email].id,
-  body,
-  created_at: new Date(t0 + i * 4 * 60_000).toISOString(),
-}));
-// Backend returns newest-first; the UI reverses to oldest-first.
-const MESSAGES_NEWEST_FIRST = [...MESSAGES].reverse();
-
-function json(route, data) {
-  return route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    headers: { "Access-Control-Allow-Origin": "*" },
-    body: JSON.stringify(data),
-  });
+function log(...args) {
+  console.log("[capture]", ...args);
 }
 
 async function main() {
@@ -74,33 +54,90 @@ async function main() {
     colorScheme: "dark",
   });
   const page = await ctx.newPage();
+  page.on("console", (m) => {
+    if (m.type() === "error") log("page console error:", m.text());
+  });
 
-  // Stub the backend so the real components render the seed dataset.
-  await page.route(`${API}/channels/*/messages**`, (r) => json(r, MESSAGES_NEWEST_FIRST));
-  await page.route(`${API}/channels/*/blocks`, (r) => json(r, []));
-  await page.route(`${API}/channels`, (r) => json(r, [CHANNEL]));
-  await page.route(`${API}/auth/refresh`, (r) => json(r, { access_token: "demo-access", token_type: "bearer" }));
-  await page.route(`${API}/users/me`, (r) => json(r, { id: "u-demo", email: "demo@linger.dev", display_name: "Demo Analyst", created_at: CHANNEL.created_at }));
+  // 1) Register a fresh throwaway account through the live UI.
+  const freshEmail = `e2e+${Date.now()}@linger.dev`;
+  await page.goto(`${BASE}/register`, { waitUntil: "networkidle" });
+  await page.getByLabel("Display name").fill("E2E Probe");
+  await page.getByLabel("Email").fill(freshEmail);
+  await page.getByLabel("Password").fill("e2e-probe-pass");
+  await Promise.all([
+    page.waitForURL("**/c", { timeout: 15000 }),
+    page.getByRole("button", { name: /create account|register|sign up/i }).click(),
+  ]);
+  log("registered + landed on /c as", freshEmail);
 
-  // 1) Login page — renders standalone, no backend needed.
-  await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
-  await page.getByLabel("Email").fill("demo@linger.dev");
-  await page.getByLabel("Password").fill("linger-demo");
+  await page.getByRole("button", { name: /sign out/i }).click();
+  await page.waitForURL("**/login", { timeout: 10000 });
+
+  // 2) Login page screenshot (real page, fields filled, no submit yet).
+  await page.getByLabel("Email").fill(DEMO_EMAIL);
+  await page.getByLabel("Password").fill(DEMO_PASSWORD);
   await page.screenshot({ path: resolve(OUT, "login.png") });
-  console.log("wrote login.png");
+  log("wrote login.png");
 
-  // 2) Chat view — seed a token so the WS path is taken, then load the channel.
-  await page.addInitScript(() => window.localStorage.setItem("linger_refresh", "demo-refresh"));
-  await page.goto(`${BASE}/c/${CHANNEL.id}`, { waitUntil: "networkidle" });
-  await page.waitForSelector("text=Terminal in, chat out", { timeout: 10_000 });
-  await page.waitForTimeout(400);
+  // 3) Sign in the seeded demo user.
+  await Promise.all([
+    page.waitForURL("**/c", { timeout: 15000 }),
+    page.getByRole("button", { name: /sign in/i }).click(),
+  ]);
+
+  await page.getByRole("link", { name: /market-watch/i }).click();
+  await page.waitForURL(/\/c\/[0-9a-f-]+$/, { timeout: 10000 });
+  await page.waitForSelector("text=10y yield gapped 6bp", { timeout: 10000 });
+  await page.waitForSelector("text=Terminal in, chat out", { timeout: 10000 });
+  log("seed conversation rendered");
+
+  // The channel renders its own sent messages via the live WS echo (Redis
+  // pub/sub). Redis pub/sub has no replay, so the socket must be OPEN before
+  // we POST or the echo is missed. Install a WebSocket-open probe that runs
+  // before page scripts on the next load, then reload so the channel's socket
+  // is captured. This mirrors normal use, where the socket is long-connected
+  // before a human types.
+  await page.addInitScript(() => {
+    window.__wsOpen = false;
+    const Native = window.WebSocket;
+    function Patched(url, protocols) {
+      const sock = new Native(url, protocols);
+      if (String(url).includes("/ws/")) {
+        sock.addEventListener("open", () => {
+          window.__wsOpen = true;
+        });
+      }
+      return sock;
+    }
+    Patched.prototype = Native.prototype;
+    Patched.CONNECTING = Native.CONNECTING;
+    Patched.OPEN = Native.OPEN;
+    Patched.CLOSING = Native.CLOSING;
+    Patched.CLOSED = Native.CLOSED;
+    window.WebSocket = Patched;
+  });
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForSelector("text=Terminal in, chat out", { timeout: 10000 });
+  await page.waitForFunction(() => window.__wsOpen === true, { timeout: 10000 });
+  log("channel WebSocket open");
+
+  // Post a new message through the composer and confirm it appears live.
+  await page.getByPlaceholder("Message…").fill(POSTED);
+  await Promise.all([
+    page.waitForSelector("text=Live e2e check", { timeout: 10000 }),
+    page.getByRole("button", { name: /^send$/i }).click(),
+  ]);
+  log("posted new message and it rendered live");
+
+  await page.waitForTimeout(600);
   await page.screenshot({ path: resolve(OUT, "chat.png") });
-  console.log("wrote chat.png");
+  log("wrote chat.png");
 
   await browser.close();
+  log("done");
 }
 
 main().catch((e) => {
-  console.error(e);
+  console.error("[capture] FAILED", e);
   process.exit(1);
 });
