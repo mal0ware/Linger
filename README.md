@@ -8,6 +8,16 @@ Linger borrows the live-chat ergonomics of Discord and the data-density of a Blo
 
 ---
 
+## Screenshots
+
+| Sign in | Live channel |
+|---------|--------------|
+| ![Linger sign-in screen](docs/screenshots/login.png) | ![Linger channel view](docs/screenshots/chat.png) |
+
+The channel view renders the demo dataset produced by [`backend/scripts/seed_demo.py`](backend/scripts/seed_demo.py): a `#market-watch` channel and a short multi-party conversation. Regenerate with [`frontend/scripts/capture_screenshots.mjs`](frontend/scripts/capture_screenshots.mjs) against a running production build.
+
+---
+
 ## What's shipped
 
 | Version | What it gave you |
@@ -50,8 +60,10 @@ source .venv/Scripts/activate     # Git Bash on Windows
 pip install -e ".[dev]"
 cp ../.env.example ../.env
 alembic upgrade head
+python scripts/seed_demo.py          # optional: demo user, channel, conversation
 uvicorn app.main:app --reload
 # Backend at http://localhost:8000  ·  Docs at http://localhost:8000/docs
+# Demo login (after seeding): demo@linger.dev / linger-demo
 
 # 3. Frontend (separate terminal)
 cd frontend
