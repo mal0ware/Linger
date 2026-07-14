@@ -14,7 +14,9 @@ from app.main import app
 
 @pytest.fixture(autouse=True)
 def _reset_rate_limiter() -> None:
-    storage = getattr(limiter.limiter, "storage", None) or getattr(limiter.limiter, "_storage", None)
+    storage = getattr(limiter.limiter, "storage", None) or getattr(
+        limiter.limiter, "_storage", None
+    )
     if storage is not None and hasattr(storage, "reset"):
         storage.reset()
 

@@ -5,17 +5,17 @@ Revises: 303c724b1c8f
 Create Date: 2026-04-27 04:06:04.621590+00:00
 
 """
-from typing import Sequence, Union
+from collections.abc import Sequence
 
-from alembic import op
 import sqlalchemy as sa
 
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = 'cdbf3644b217'
-down_revision: Union[str, None] = '303c724b1c8f'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = '303c724b1c8f'
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
@@ -34,7 +34,9 @@ def upgrade() -> None:
     sa.ForeignKeyConstraint(['start_message_id'], ['messages.id'], ),
     sa.PrimaryKeyConstraint('id')
     )
-    op.create_index('ix_chat_blocks_channel_created', 'chat_blocks', ['channel_id', 'created_at'], unique=False)
+    op.create_index(
+        'ix_chat_blocks_channel_created', 'chat_blocks', ['channel_id', 'created_at'], unique=False
+    )
     # ### end Alembic commands ###
 
 

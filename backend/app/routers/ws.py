@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import uuid
 
 import jwt
@@ -57,7 +58,5 @@ async def channel_socket(
         pass
     finally:
         forwarder.cancel()
-        try:
+        with contextlib.suppress(asyncio.CancelledError):
             await forwarder
-        except asyncio.CancelledError:
-            pass

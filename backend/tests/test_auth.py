@@ -76,7 +76,9 @@ async def test_login_wrong_password_returns_401(client: AsyncClient) -> None:
         json={"email": email, "password": "correcthorsebattery", "display_name": "Tester"},
     )
 
-    r = await client.post("/api/v1/auth/login", json={"email": email, "password": "wrongwrongwrong"})
+    r = await client.post(
+        "/api/v1/auth/login", json={"email": email, "password": "wrongwrongwrong"}
+    )
     assert r.status_code == 401
 
 

@@ -14,26 +14,29 @@ def _sync() -> TestClient:
 
 def test_ws_rejects_missing_token() -> None:
     cid = str(uuid.uuid4())
-    with pytest.raises(WebSocketDisconnect) as exc:
-        with _sync().websocket_connect(f"/ws/{cid}"):
-            pass
+    with pytest.raises(WebSocketDisconnect) as exc, _sync().websocket_connect(f"/ws/{cid}"):
+        pass
     assert exc.value.code == 4401
 
 
 def test_ws_rejects_invalid_token() -> None:
     cid = str(uuid.uuid4())
-    with pytest.raises(WebSocketDisconnect) as exc:
-        with _sync().websocket_connect(f"/ws/{cid}?token=not.a.real.token"):
-            pass
+    with (
+        pytest.raises(WebSocketDisconnect) as exc,
+        _sync().websocket_connect(f"/ws/{cid}?token=not.a.real.token"),
+    ):
+        pass
     assert exc.value.code == 4401
 
 
 def test_ws_rejects_refresh_token_used_as_access() -> None:
     refresh = create_refresh_token(str(uuid.uuid4()))
     cid = str(uuid.uuid4())
-    with pytest.raises(WebSocketDisconnect) as exc:
-        with _sync().websocket_connect(f"/ws/{cid}?token={refresh}"):
-            pass
+    with (
+        pytest.raises(WebSocketDisconnect) as exc,
+        _sync().websocket_connect(f"/ws/{cid}?token={refresh}"),
+    ):
+        pass
     assert exc.value.code == 4401
 
 

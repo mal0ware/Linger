@@ -1,4 +1,5 @@
-from datetime import datetime, timedelta, timezone
+import contextlib
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import jwt
@@ -27,14 +28,12 @@ def verify_password(plain: str, hashed: str) -> bool:
 
 
 def fake_verify() -> None:
-    try:
+    with contextlib.suppress(VerifyMismatchError):
         _hasher.verify(_DUMMY_HASH, "anything")
-    except VerifyMismatchError:
-        pass
 
 
 def create_access_token(subject: str, extra_claims: dict[str, Any] | None = None) -> str:
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     payload: dict[str, Any] = {
         "sub": subject,
         "iat": int(now.timestamp()),
@@ -47,7 +46,7 @@ def create_access_token(subject: str, extra_claims: dict[str, Any] | None = None
 
 
 def create_refresh_token(subject: str) -> str:
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     payload = {
         "sub": subject,
         "iat": int(now.timestamp()),

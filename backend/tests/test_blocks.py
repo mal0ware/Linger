@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import jwt
@@ -227,8 +227,8 @@ async def test_public_share_rejects_expired_token(client: AsyncClient) -> None:
         {
             "type": "share",
             "block_id": block["id"],
-            "iat": int((datetime.now(tz=timezone.utc) - timedelta(days=2)).timestamp()),
-            "exp": int((datetime.now(tz=timezone.utc) - timedelta(days=1)).timestamp()),
+            "iat": int((datetime.now(tz=UTC) - timedelta(days=2)).timestamp()),
+            "exp": int((datetime.now(tz=UTC) - timedelta(days=1)).timestamp()),
         },
         settings.jwt_secret,
         algorithm=settings.jwt_algorithm,

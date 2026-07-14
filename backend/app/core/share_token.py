@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 
@@ -7,7 +7,7 @@ from app.config import settings
 
 def create_share_token(block_id: str, ttl_days: int) -> tuple[str, datetime]:
     """Issue a JWT for off-platform read access to one chat block."""
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     exp = now + timedelta(days=ttl_days)
     payload = {
         "type": "share",
