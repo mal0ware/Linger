@@ -1,8 +1,11 @@
+import datetime
 import uuid
+from collections.abc import AsyncIterator
 from typing import Annotated
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy import select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,6 +16,7 @@ from app.models.block import ChatBlock
 from app.models.channel import Channel
 from app.models.message import Message
 from app.models.user import User
+from app.routers.messages import EXPORT_FORMATS, ExportFormat
 from app.schemas.block import (
     BlockCreate,
     BlockOut,
@@ -25,6 +29,15 @@ from app.schemas.message import MessageOut
 router = APIRouter()
 public_router = APIRouter()
 
+Bound = tuple[datetime.datetime, uuid.UUID]
+
+
+def _range_bounds(start: Message, end: Message) -> tuple[Bound, Bound]:
+    # Order the boundaries so range works regardless of which one the user picked first.
+    a = (start.created_at, start.id)
+    b = (end.created_at, end.id)
+    return (a, b) if a <= b else (b, a)
+
 
 async def _load_block_with_messages(
     db: AsyncSession, block: ChatBlock
@@ -34,10 +47,7 @@ async def _load_block_with_messages(
 
     messages: list[Message] = []
     if start is not None and end is not None:
-        # Order the boundaries so range works regardless of which one the user picked first.
-        a = (start.created_at, start.id)
-        b = (end.created_at, end.id)
-        lo, hi = (a, b) if a <= b else (b, a)
+        lo, hi = _range_bounds(start, end)
 
         stmt = (
             select(Message)
@@ -127,6 +137,62 @@ async def get_block(
     if block is None:
         raise HTTPException(status_code=404, detail="block not found")
     return await _load_block_with_messages(db, block)
+
+
+async def _stream_block_messages_with_authors(
+    db: AsyncSession, block: ChatBlock
+) -> AsyncIterator[tuple[Message, str]]:
+    start = await db.get(Message, block.start_message_id)
+    end = await db.get(Message, block.end_message_id)
+    if start is None or end is None:
+        return
+
+    lo, hi = _range_bounds(start, end)
+    stmt = (
+        select(Message, User.display_name)
+        .join(User, Message.author_id == User.id)
+        .where(Message.channel_id == block.channel_id)
+        .where(tuple_(Message.created_at, Message.id) >= lo)
+        .where(tuple_(Message.created_at, Message.id) <= hi)
+        .order_by(Message.created_at.asc(), Message.id.asc())
+        .execution_options(yield_per=100)
+    )
+    result = await db.stream(stmt)
+    async for row in result:
+        yield row[0], row[1]
+
+
+def _safe_filename(name: str) -> str:
+    # Block names are free-form (unlike channel names), so strip anything that could
+    # break the Content-Disposition header or the filesystem.
+    cleaned = "".join(c if c.isalnum() or c in "-_. " else "_" for c in name).strip()
+    return cleaned or "block"
+
+
+@router.get("/blocks/{block_id}/export")
+async def export_block(
+    block_id: uuid.UUID,
+    current: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    format: Annotated[ExportFormat, Query()] = "json",
+) -> StreamingResponse:
+    block = await db.get(ChatBlock, block_id)
+    if block is None:
+        raise HTTPException(status_code=404, detail="block not found")
+
+    media_type, ext, streamer = EXPORT_FORMATS[format]
+    meta = {
+        "id": str(block.id),
+        "channel_id": str(block.channel_id),
+        "name": block.name,
+        "created_at": block.created_at.isoformat(),
+    }
+    filename = f"{_safe_filename(block.name)}.{ext}"
+    return StreamingResponse(
+        streamer(block.name, "block", meta, _stream_block_messages_with_authors(db, block)),
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.post("/blocks/{block_id}/share", response_model=ShareOut)

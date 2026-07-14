@@ -87,20 +87,21 @@ async def _stream_messages_with_authors(
         yield row[0], row[1]
 
 
+# The exporters are container-agnostic: they take a title / metadata envelope plus an
+# async iterator of (message, author_name) rows, so both channel export (all messages)
+# and block export (a bounded range) reuse the same formatters.
+
+MessageRows = AsyncIterator[tuple[Message, str]]
+
+
 async def _export_json(
-    db: AsyncSession, channel: Channel
+    title: str, meta_key: str, meta: dict[str, str], rows: MessageRows
 ) -> AsyncIterator[bytes]:
-    yield b'{"channel":'
-    yield json.dumps(
-        {
-            "id": str(channel.id),
-            "name": channel.name,
-            "created_at": channel.created_at.isoformat(),
-        }
-    ).encode()
+    yield b"{" + json.dumps(meta_key).encode() + b":"
+    yield json.dumps(meta).encode()
     yield b',"messages":['
     first = True
-    async for msg, author_name in _stream_messages_with_authors(db, channel.id):
+    async for msg, author_name in rows:
         prefix = b"" if first else b","
         first = False
         yield prefix + json.dumps(
@@ -116,19 +117,19 @@ async def _export_json(
 
 
 async def _export_text(
-    db: AsyncSession, channel: Channel
+    title: str, meta_key: str, meta: dict[str, str], rows: MessageRows
 ) -> AsyncIterator[bytes]:
-    yield f"# #{channel.name}\n\n".encode()
-    async for msg, author_name in _stream_messages_with_authors(db, channel.id):
+    yield f"# {title}\n\n".encode()
+    async for msg, author_name in rows:
         line = f"[{msg.created_at.isoformat()}] {author_name}: {msg.body}\n"
         yield line.encode()
 
 
 async def _export_markdown(
-    db: AsyncSession, channel: Channel
+    title: str, meta_key: str, meta: dict[str, str], rows: MessageRows
 ) -> AsyncIterator[bytes]:
-    yield f"# #{channel.name}\n\n".encode()
-    async for msg, author_name in _stream_messages_with_authors(db, channel.id):
+    yield f"# {title}\n\n".encode()
+    async for msg, author_name in rows:
         block = (
             f"**{author_name}** · `{msg.created_at.isoformat()}`\n\n"
             f"{msg.body}\n\n---\n\n"
@@ -136,11 +137,13 @@ async def _export_markdown(
         yield block.encode()
 
 
-_FORMATS = {
+EXPORT_FORMATS = {
     "json": ("application/json", "json", _export_json),
     "text": ("text/plain; charset=utf-8", "txt", _export_text),
     "markdown": ("text/markdown; charset=utf-8", "md", _export_markdown),
 }
+
+ExportFormat = Literal["json", "text", "markdown"]
 
 
 @router.get("/channels/{channel_id}/export")
@@ -148,16 +151,23 @@ async def export_channel(
     channel_id: uuid.UUID,
     current: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
-    format: Annotated[Literal["json", "text", "markdown"], Query()] = "json",
+    format: Annotated[ExportFormat, Query()] = "json",
 ) -> StreamingResponse:
     channel = await db.get(Channel, channel_id)
     if channel is None:
         raise HTTPException(status_code=404, detail="channel not found")
 
-    media_type, ext, streamer = _FORMATS[format]
+    media_type, ext, streamer = EXPORT_FORMATS[format]
+    meta = {
+        "id": str(channel.id),
+        "name": channel.name,
+        "created_at": channel.created_at.isoformat(),
+    }
     filename = f"{channel.name}.{ext}"
     return StreamingResponse(
-        streamer(db, channel),
+        streamer(
+            f"#{channel.name}", "channel", meta, _stream_messages_with_authors(db, channel.id)
+        ),
         media_type=media_type,
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

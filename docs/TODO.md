@@ -47,7 +47,7 @@ The PRD's headline feature: a contiguous range of messages saved as a first-clas
 ### Skipped intentionally for v0.7
 
 - Older-message scroll-back pagination — selection is bounded to the latest 50 messages until v0.8.
-- Per-block export endpoint (the channel-scoped one already exists; per-block is a small add later).
+- ~~Per-block export endpoint~~ — added post-v0.7 in maintenance: `GET /api/v1/blocks/{block_id}/export?format=json|text|markdown`, mirroring the channel export (backend only; not yet wired into the frontend).
 - Share-token revocation (no denylist; tokens are valid until they expire).
 - Refresh-token-as-HttpOnly-cookie — currently still localStorage. Will revisit.
 
