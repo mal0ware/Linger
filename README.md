@@ -1,12 +1,10 @@
 # Linger
 
-A secure, real-time chat platform aimed at researchers, analysts, and teams who treat conversations as data.
+A secure, real-time chat platform for researchers, analysts, and teams who treat conversations as data.
 
-Linger borrows the live-chat ergonomics of Discord and the data-density of a Bloomberg terminal: messages stream in real time over WebSockets, every message is persisted server-side, and entire conversations can be retrieved or exported in bulk without the scroll-and-wait pain of consumer chat apps. Contiguous message ranges can be saved as first-class **chat blocks** and shared off-platform via signed URLs.
+Linger borrows the live-chat ergonomics of Discord and the data density of a Bloomberg terminal. Messages stream in real time over WebSockets, every message is persisted server-side, and whole conversations can be retrieved or exported in bulk. A contiguous range of messages can be saved as a **chat block** and shared off-platform through a signed URL.
 
-**Status: paused at v0.7.** v0.1–v0.7 shipped; v0.8 (embedded feeds) is in the research/spec phase and development is not currently active.
-
----
+**Status: paused at v0.7.** v0.1 to v0.7 shipped. v0.8 (embedded feeds) is in the research/spec phase, and development is not currently active.
 
 ## Status
 
@@ -19,15 +17,13 @@ Linger borrows the live-chat ergonomics of Discord and the data-density of a Blo
 | v0.5 | Next.js frontend MVP (login, channels, live messages) | shipped |
 | v0.6 | Bulk channel export (JSON, plain text, Markdown, streaming) | shipped |
 | v0.7 | Chat blocks with off-platform shareable signed URLs | shipped |
-| v0.8 | Embedded feeds | research/spec phase — paused |
+| v0.8 | Embedded feeds | research/spec phase, paused |
 
 See `docs/ROADMAP.md` for the full plan and `docs/TODO.md` for the current state in detail.
 
----
-
 ## Quickstart (dev)
 
-You need: Docker Desktop, Python 3.12, Node 20+.
+You need Docker Desktop, Python 3.12, and Node 20+.
 
 ```bash
 # 1. Bring up Postgres + Redis
@@ -47,7 +43,7 @@ uvicorn app.main:app --reload
 # Auto-generated API docs at http://localhost:8000/docs
 ```
 
-Frontend bootstrap is described in `frontend/README.md`.
+Frontend setup is in `frontend/README.md`.
 
 Run the backend checks locally (CI runs the same two commands):
 
@@ -57,18 +53,14 @@ ruff check .
 pytest        # needs the docker compose Postgres + Redis running
 ```
 
----
-
 ## Documentation
 
-- `docs/PRD.md` — what we're building and why
-- `docs/TECH_STACK.md` — choices and rationale, including a comparison to Discord's stack
-- `docs/ARCHITECTURE.md` — components and data flow
-- `docs/ROADMAP.md` — versioned milestones
-- `docs/TODO.md` — concrete next actions
-
----
+- `docs/PRD.md`: what we're building and why
+- `docs/TECH_STACK.md`: choices and rationale, including a comparison to Discord's stack
+- `docs/ARCHITECTURE.md`: components and data flow
+- `docs/ROADMAP.md`: versioned milestones
+- `docs/TODO.md`: concrete next actions
 
 ## License
 
-MIT — see `LICENSE`.
+MIT. See `LICENSE`.
