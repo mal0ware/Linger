@@ -1,6 +1,6 @@
 # Linger — Active TODO
 
-**Current focus:** v0.8 (embedded feeds — research/spec phase) · **Last updated:** 2026-04-27
+**Current focus:** v0.8 (embedded feeds — research/spec phase) · **Last updated:** 2026-12-23
 
 ---
 
@@ -35,7 +35,7 @@ The PRD's headline feature: a contiguous range of messages saved as a first-clas
 - `GET /api/v1/blocks/{block_id}` — auth-required; returns block + messages in `[start..end]` range, chronological. Range query uses Postgres tuple comparison `(created_at, id) >= lo AND <= hi` — same trick as keyset pagination
 - `POST /api/v1/blocks/{block_id}/share` — issues a JWT with `{type: "share", block_id, exp}` signed with the existing `JWT_SECRET`. Default 30-day expiry, configurable 1..365.
 - `GET /api/v1/share/{token}` — **public** (no auth). Mounted via a separate `APIRouter` with no `Depends(get_current_user)`, so it's obvious in code review which endpoints don't require auth. Returns 401 on invalid/expired tokens or non-share JWTs.
-- 11 new tests (54 total green): create, list, get-with-messages, reversed endpoints, cross-channel rejection, share-and-view round trip, expired-token rejection, non-share-JWT rejection, auth requirements.
+- 11 new tests (54 total green at the time; 62 pass now): create, list, get-with-messages, reversed endpoints, cross-channel rejection, share-and-view round trip, expired-token rejection, non-share-JWT rejection, auth requirements.
 
 **Frontend:**
 - `POST /channels/{cid}/blocks` and `/share` wired into `lib/api.ts`

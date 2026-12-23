@@ -31,7 +31,7 @@ Linger is not trying to compete with Discord on community size or feature breadt
 ## 4. v1 (Versions 0.1–0.5) — In Scope
 
 - Email + password registration. Passwords hashed with **Argon2id**.
-- JWT-based authentication. Short-lived access token + longer-lived refresh token in an HttpOnly cookie.
+- JWT-based authentication. Short-lived access token + longer-lived refresh token. Planned as an HttpOnly cookie; today the frontend keeps it in `localStorage`.
 - Channels: a named container that any logged-in user can join. (Multi-tenancy and private channels are out of scope for v1.)
 - Real-time messaging via WebSocket.
 - Server-side persistence of every message. Messages are immutable for v1.

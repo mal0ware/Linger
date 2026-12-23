@@ -24,9 +24,9 @@ This document describes how the pieces fit together. It is intentionally high-le
                   v                    v                    v
            +-------------+      +-------------+      +-------------+
            | PostgreSQL  |      |    Redis    |      |  (future)   |
-           |  (durable   |      |  (pub/sub,  |      |  External   |
-           |  storage)   |      |  presence,  |      |  feed       |
-           |             |      |  rate-limit |      |  adapters)  |
+           |  (durable   |      |  (pub/sub)  |      |  External   |
+           |  storage)   |      |             |      |  feed       |
+           |             |      |             |      |  adapters)  |
            +-------------+      +-------------+      +-------------+
 ```
 
@@ -43,7 +43,7 @@ POST /api/v1/auth/register   { email, password }
   -> validate input (Pydantic)
   -> hash password with Argon2id
   -> INSERT INTO users
-  -> issue access token (JWT, 15 min) + refresh token (cookie, 30 days)
+  -> issue access token (JWT, 15 min) + refresh token (30 days, in the JSON response)
   -> 201 Created
 ```
 

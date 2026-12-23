@@ -1,12 +1,25 @@
 # Linger
 
-A secure, real-time chat platform for researchers, analysts, and teams who treat conversations as data.
+A real-time chat app where you can take the conversation with you. Export a whole channel as JSON, plain text or Markdown, or save a run of messages as a block and share it with a signed link that expires.
 
-Linger borrows the live-chat ergonomics of Discord and the data density of a Bloomberg terminal. Messages stream in real time over WebSockets, every message is persisted server-side, and whole conversations can be retrieved or exported in bulk. A contiguous range of messages can be saved as a **chat block** and shared off-platform through a signed URL.
+A chat log is data. Getting it out should be one request.
 
-**Status: paused at v0.7.** v0.1 to v0.7 shipped. v0.8 (embedded feeds) is in the research/spec phase, and development is not currently active.
+**What works**
 
-## Status
+- Live messages over WebSockets, fanned out through Redis pub/sub
+- History stored in Postgres with keyset pagination
+- Streaming channel export
+- Chat blocks with public share links (30 days by default)
+- Accounts with Argon2id password hashing, JWT and a login rate limit
+- 62 tests run in CI against real Postgres and Redis
+
+**What doesn't yet**
+
+This is a local dev project, paused at v0.7. Every signed-in user can see every channel. Share links can't be revoked. The web app shows the latest 50 messages. Don't put it on the public internet as it is.
+
+**Stack:** Python, FastAPI, SQLAlchemy, Postgres, Redis, Next.js, TypeScript
+
+## Versions
 
 | Version | Goal | Done |
 |---------|------|------|
@@ -21,29 +34,31 @@ Linger borrows the live-chat ergonomics of Discord and the data density of a Blo
 
 See `docs/ROADMAP.md` for the full plan and `docs/TODO.md` for the current state in detail.
 
-## Quickstart (dev)
+## Run it
 
-You need Docker Desktop, Python 3.12, and Node 20+.
+You need Docker Desktop, Python 3.12 and Node 20+.
 
 ```bash
-# 1. Bring up Postgres + Redis
-docker compose up -d
+docker compose up -d --wait
 
-# 2. Backend
 cd backend
 python -m venv .venv
-source .venv/Scripts/activate     # Git Bash on Windows
-# or:  source .venv/bin/activate   # Linux / macOS / WSL bash
+source .venv/Scripts/activate      # Linux or macOS: source .venv/bin/activate
 pip install -e ".[dev]"
-cp ../.env.example ../.env
+cp ../.env.example ../.env         # then set JWT_SECRET in ../.env
 alembic upgrade head
 uvicorn app.main:app --reload
-
-# Backend now running at http://localhost:8000
-# Auto-generated API docs at http://localhost:8000/docs
 ```
 
-Frontend setup is in `frontend/README.md`.
+In a second terminal, from the repo root:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:3000 and register. API docs are at http://localhost:8000/docs.
 
 Run the backend checks locally (CI runs the same two commands):
 

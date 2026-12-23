@@ -22,7 +22,6 @@ A web framework. "Web framework" means it gives you the boilerplate for acceptin
 - Async-first. WebSockets and concurrent connections are the whole point of a chat app, and async is how Python handles thousands of concurrent connections without spawning thousands of OS threads.
 - Built-in **Pydantic** validation. Pydantic enforces schemas on every request and response: if a client sends a message without a `body` field, FastAPI rejects it before your code runs. This eliminates an entire class of bugs.
 - Generates OpenAPI docs automatically. Hit `/docs` and you get a live, interactive API explorer. This is faster than Postman.
-- You already know Python from the Stock Analyzer.
 
 ### Real-time transport: **WebSockets** (FastAPI native) + **Redis Pub/Sub**
 
@@ -45,11 +44,9 @@ PostgreSQL is the database we're using to store users, channels, messages, and (
 
 ### Cache + ephemeral state: **Redis 7**
 
-A separate, in-memory key-value store. Used for three things in Linger:
+A separate, in-memory key-value store. Linger uses it for pub/sub, which fans real-time messages out across backend instances (above).
 
-1. **Pub/Sub** for real-time fan-out across backend instances (above).
-2. **Presence** — "who is currently online?" is a question whose answer changes every few seconds. You don't want to update a Postgres row that fast. A Redis key with a 30-second expiration ("user:42:online" → "1") is the standard pattern.
-3. **Rate limiting** — count requests per user per minute by incrementing a Redis counter with TTL.
+Two other uses were planned and are not built. Presence ("who is online") would be a Redis key with a short expiry. The login rate limit is kept in memory in the backend process (`core/limiter.py`), on `/login` only.
 
 Redis is a perfect example of "right tool for the right job": for state that's hot, ephemeral, and small, it is far better than Postgres. For state that needs to survive forever and be queried in interesting ways, Postgres wins.
 
@@ -62,9 +59,9 @@ You never store a user's password. You store a **hash** of the password — a on
 
 For session management we use **JWT** (JSON Web Tokens):
 - A JWT is a string of three base64-encoded parts: header, claims (the user's ID, expiry time, etc.), and a cryptographic signature. The server signs it with `JWT_SECRET`; anyone holding the token can read its contents but cannot forge a valid signature.
-- We use a **short-lived access token** (15 min, sent in the `Authorization: Bearer …` header) plus a **long-lived refresh token** (30 days, stored in an HttpOnly cookie so JavaScript can't steal it via XSS). When the access token expires, the client uses the refresh token to get a new one.
+- We use a **short-lived access token** (15 min, sent in the `Authorization: Bearer …` header) plus a **long-lived refresh token** (30 days, returned in the JSON response and kept in `localStorage` by the frontend; moving it to an HttpOnly cookie is still open, see `TODO.md`). When the access token expires, the client uses the refresh token to get a new one.
 
-### Frontend: **Next.js 15** (React + TypeScript)
+### Frontend: **Next.js 16** (React + TypeScript)
 
 Next.js is a React framework. React is a JavaScript library for building UI as components. TypeScript is JavaScript with types.
 
@@ -121,13 +118,13 @@ If Linger gets to a million concurrent connections, this document gets rewritten
 
 ---
 
-## What you (the dev) need installed locally
+## Tools needed locally
 
 | Tool | Why | Install |
 |------|-----|---------|
 | Python 3.12 | Backend runs in it | python.org or pyenv |
 | Node 20+ | Frontend build | nodejs.org or nvm |
 | Docker Desktop | Postgres + Redis containers | docker.com |
-| Git | Version control | already have |
+| Git | Version control | git-scm.com |
 | (Optional) PgAdmin or DBeaver | GUI for Postgres | dbeaver.io |
 | (Optional) RedisInsight | GUI for Redis | redis.com/redis-insight |
